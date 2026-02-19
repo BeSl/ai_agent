@@ -1,0 +1,123 @@
+version: "3.9"
+
+services:
+
+  # ── PostgreSQL (chat history) ──────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: analytics_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-analytics}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-analytics}
+      POSTGRES_DB: ${POSTGRES_DB:-analytics}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-analytics}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend_net
+
+  # ── ClickHouse (analytics DB) ──────────────────────────────────────────────
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.3-alpine
+    container_name: analytics_clickhouse
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-analytics}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-analytics}
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-analytics}
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    networks:
+      - backend_net
+
+  # ── REPL Service (Jupyter kernel wrapper) ──────────────────────────────────
+  repl:
+    build:
+      context: ./repl_service
+      dockerfile: Dockerfile
+    container_name: analytics_repl
+    restart: unless-stopped
+    environment:
+      REPL_SECRET: ${REPL_SECRET:-changeme}
+    volumes:
+      - shared_files:/app/workspace
+    networks:
+      - backend_net
+
+  # ── Backend (FastAPI) ──────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: analytics_backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-analytics}:${POSTGRES_PASSWORD:-analytics}@postgres:5432/${POSTGRES_DB:-analytics}
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_PORT: 8123
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-analytics}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-analytics}
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-analytics}
+      REPL_SERVICE_URL: http://repl:8001
+      REPL_SECRET: ${REPL_SECRET:-changeme}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-ollama}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5-coder:32b}
+      LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.1}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-4096}
+      UPLOAD_DIR: /app/uploads
+      WORKSPACE_DIR: /app/workspace
+    ports:
+      - "8000:8000"
+    volumes:
+      - uploaded_files:/app/uploads
+      - shared_files:/app/workspace
+      - ./.env:/app/.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      clickhouse:
+        condition: service_started
+      repl:
+        condition: service_started
+    networks:
+      - backend_net
+      - frontend_net
+
+  # ── Frontend (React + nginx) ───────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: analytics_frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - frontend_net
+
+volumes:
+  postgres_data:
+  clickhouse_data:
+  uploaded_files:
+  shared_files:
+
+networks:
+  backend_net:
+    driver: bridge
+  frontend_net:
+    driver: bridge

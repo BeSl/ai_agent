@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  body {
+    @apply bg-gray-950 text-gray-100;
+  }
+
+  /* Custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-gray-700 rounded-full;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-gray-600;
+  }
+}
+
+@layer utilities {
+  /* Prose styles for markdown */
+  .prose {
+    @apply text-gray-200;
+  }
+  .prose h1, .prose h2, .prose h3, .prose h4 {
+    @apply text-gray-100 font-semibold;
+  }
+  .prose code {
+    @apply bg-gray-800 text-blue-300 px-1 py-0.5 rounded text-xs;
+  }
+  .prose pre {
+    @apply bg-gray-900 border border-gray-700 rounded-lg p-3 overflow-x-auto;
+  }
+  .prose pre code {
+    @apply bg-transparent px-0 py-0 text-gray-200;
+  }
+  .prose a {
+    @apply text-blue-400 hover:text-blue-300;
+  }
+  .prose ul, .prose ol {
+    @apply pl-5;
+  }
+  .prose li {
+    @apply my-0.5;
+  }
+  .prose blockquote {
+    @apply border-l-4 border-gray-600 pl-3 text-gray-400;
+  }
+  .prose table {
+    @apply w-full border-collapse text-sm;
+  }
+  .prose th {
+    @apply bg-gray-800 px-3 py-1.5 text-left text-gray-300 border border-gray-700;
+  }
+  .prose td {
+    @apply px-3 py-1.5 border border-gray-700;
+  }
+  .prose p {
+    @apply my-1;
+  }
+}
